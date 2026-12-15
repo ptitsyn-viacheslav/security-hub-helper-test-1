@@ -10,4 +10,4 @@ s3_prefix = "security-hub-helper-test-1"
 capabilities = "CAPABILITY_NAMED_IAM"
 confirm_changeset = true
 profile = "my-dev"
-tags = "project=SecurityHubHelper repo=https://github.com/ptitsyn-viacheslav/security-hub-helper-test-1.git owner=SLAVA_TEAM"
+tags = "project=SecurityHubHelper repo=https://github.com/ptitsyn-viacheslav/security-hub-helper-test-1.git owner=POWER_TEAM"
