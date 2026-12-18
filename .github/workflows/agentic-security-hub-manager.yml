@@ -18,6 +18,15 @@ on:
       max_turns:
         required: true
         type: string
+      artifact_name:
+        required: true
+        type: string
+      result_file:
+        required: true
+        type: string
+      schema:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -47,7 +56,7 @@ jobs:
             --max-turns ${{ inputs.max_turns }}
             --system-prompt-file ${{ runner.temp }}/system-prompt.md
             --allowedTools Read,Glob,Grep
-            --json-schema '{"type":"object","properties":{"answer":{"type":"string"},"files_read":{"type":"array","items":{"type":"string"}}},"required":["answer","files_read"]}'
+            --json-schema '${{ inputs.schema }}'
 
       - name: Save result
         if: always()
@@ -55,6 +64,7 @@ jobs:
           STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
           CONCLUSION: ${{ steps.claude.outputs.conclusion }}
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          RESULT_FILE: ${{ inputs.result_file }}
         run: |
           mkdir -p out
           if [ -n "$STRUCTURED_OUTPUT" ]; then
@@ -66,11 +76,11 @@ jobs:
           if [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ]; then
             run_usage=$(jq -c -s 'flatten | map(select(.type == "result")) | (last // {}) | {total_cost_usd, num_turns, duration_ms, usage, modelUsage}' "$EXECUTION_FILE" 2>/dev/null || echo null)
           fi
-          jq -n --argjson output "$output" --argjson run_usage "$run_usage" '{output: $output, run_usage: $run_usage}' > out/result.json
+          jq -n --argjson output "$output" --argjson run_usage "$run_usage" '{output: $output, run_usage: $run_usage}' > "out/$RESULT_FILE"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: result
-          path: out/result.json
+          name: ${{ inputs.artifact_name }}
+          path: out/${{ inputs.result_file }}
           retention-days: 1
