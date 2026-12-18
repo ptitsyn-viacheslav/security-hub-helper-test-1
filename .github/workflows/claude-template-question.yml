@@ -44,13 +44,19 @@ jobs:
         env:
           STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
           CONCLUSION: ${{ steps.claude.outputs.conclusion }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           mkdir -p out
           if [ -n "$STRUCTURED_OUTPUT" ]; then
-            printf '%s' "$STRUCTURED_OUTPUT" > out/result.json
+            output="$STRUCTURED_OUTPUT"
           else
-            jq -n --arg c "$CONCLUSION" '{error: "no structured output", conclusion: $c}' > out/result.json
+            output=$(jq -n --arg c "$CONCLUSION" '{error: "no structured output", conclusion: $c}')
           fi
+          run_usage=null
+          if [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ]; then
+            run_usage=$(jq -c -s 'flatten | map(select(.type == "result")) | (last // {}) | {total_cost_usd, num_turns, duration_ms, usage, modelUsage}' "$EXECUTION_FILE" 2>/dev/null || echo null)
+          fi
+          jq -n --argjson output "$output" --argjson run_usage "$run_usage" '{output: $output, run_usage: $run_usage}' > out/result.json
 
       - uses: actions/upload-artifact@v4
         if: always()
