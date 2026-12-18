@@ -1,5 +1,7 @@
 name: Agentic AWS SecurityHub Manager
 
+run-name: ${{ inputs.run_name }}
+
 on:
   workflow_dispatch:
     inputs:
@@ -25,6 +27,9 @@ on:
         required: true
         type: string
       schema:
+        required: true
+        type: string
+      run_name:
         required: true
         type: string
 
