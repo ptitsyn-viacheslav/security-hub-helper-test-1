@@ -1,0 +1,59 @@
+name: Claude template question
+
+run-name: ${{ inputs.correlation_id || github.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Question about the repository's CloudFormation template
+        required: true
+        type: string
+      correlation_id:
+        description: Unique id set by the caller to find this run
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Answer using only the files of this repository.
+            Question: ${{ inputs.prompt }}
+          claude_args: |
+            --model claude-haiku-5-5
+            --max-turns 8
+            --allowedTools Read,Glob,Grep
+            --json-schema '{"type":"object","properties":{"answer":{"type":"string"},"files_read":{"type":"array","items":{"type":"string"}}},"required":["answer","files_read"]}'
+
+      - name: Save result
+        if: always()
+        env:
+          STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          CONCLUSION: ${{ steps.claude.outputs.conclusion }}
+        run: |
+          mkdir -p out
+          if [ -n "$STRUCTURED_OUTPUT" ]; then
+            printf '%s' "$STRUCTURED_OUTPUT" > out/result.json
+          else
+            jq -n --arg c "$CONCLUSION" '{error: "no structured output", conclusion: $c}' > out/result.json
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result
+          path: out/result.json
+          retention-days: 1
