@@ -1,17 +1,22 @@
-name: Claude template question
-
-run-name: ${{ inputs.correlation_id || github.run_id }}
+name: Agentic AWS SecurityHub Manager
 
 on:
   workflow_dispatch:
     inputs:
       prompt:
-        description: Question about the repository's CloudFormation template
         required: true
         type: string
-      correlation_id:
-        description: Unique id set by the caller to find this run
-        required: false
+      system_prompt:
+        required: true
+        type: string
+      model:
+        required: true
+        type: string
+      effort:
+        required: true
+        type: string
+      max_turns:
+        required: true
         type: string
 
 permissions:
@@ -25,17 +30,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Write system prompt
+        env:
+          SYSTEM_PROMPT: ${{ inputs.system_prompt }}
+        run: printf '%s' "$SYSTEM_PROMPT" > "$RUNNER_TEMP/system-prompt.md"
+
       - id: claude
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          prompt: |
-            Answer using only the files of this repository.
-            Question: ${{ inputs.prompt }}
+          prompt: ${{ inputs.prompt }}
           claude_args: |
-            --model claude-haiku-5-5
-            --max-turns 8
+            --model ${{ inputs.model }}
+            --effort ${{ inputs.effort }}
+            --max-turns ${{ inputs.max_turns }}
+            --system-prompt-file ${{ runner.temp }}/system-prompt.md
             --allowedTools Read,Glob,Grep
             --json-schema '{"type":"object","properties":{"answer":{"type":"string"},"files_read":{"type":"array","items":{"type":"string"}}},"required":["answer","files_read"]}'
 
